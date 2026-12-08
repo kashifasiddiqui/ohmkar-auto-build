@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Excel Temperature & Humidity Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+</head>
+
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">T/H</div>
+        <div>
+          <div class="brand-title">EnvData Studio</div>
+          <div class="brand-sub">Strict Range Excel Engine</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Saved Profiles (SQLite)</h3>
+        <div class="field" style="margin-bottom:0.55rem;">
+          <select id="profileSelect"></select>
+        </div>
+        <div class="grid-2" style="gap:0.5rem;">
+          <button class="btn btn-secondary" id="applyProfileBtn" type="button">Apply</button>
+          <button class="btn btn-danger" id="deleteProfileBtn" type="button">Delete</button>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Session Persistence</h3>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin:0 0 0.65rem 0;">
+          All default presets, sensor updates, and Door Study parameters are saved automatically in SQLite across
+          sessions.
+        </p>
+        <button class="btn btn-secondary btn-full" id="resetSessionBtn" type="button">
+          Reset Saved Session Defaults
+        </button>
+      </div>
+
+      <div class="sidebar-section" style="margin-top:auto;">
+        <div class="companion-sidebar-card" id="companionDock">
+          <div class="companion-bubble" id="companionBubble">Ready to crunch some °C &amp; % RH!</div>
+          <div class="companion-stage" id="companionStage" title="Click me for a 3D flip!">
+            <div class="bot-3d bot-3d-sidebar" id="bot3d">
+              <svg class="bot-svg" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <radialGradient id="bodyGrad" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stop-color="#ffffff" />
+                    <stop offset="55%" stop-color="#e2e8f0" />
+                    <stop offset="100%" stop-color="#94a3b8" />
+                  </radialGradient>
+                  <linearGradient id="earGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#14b8a6" />
+                    <stop offset="100%" stop-color="#0f766e" />
+                  </linearGradient>
+                  <linearGradient id="visorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#0f172a" />
+                    <stop offset="100%" stop-color="#1e293b" />
+                  </linearGradient>
+                </defs>
+                <!-- Antenna -->
+                <rect x="77" y="14" width="6" height="20" rx="3" fill="#0f766e" />
+                <circle cx="80" cy="12" r="8" fill="#f59e0b" />
+                <circle cx="77" cy="9" r="2.5" fill="#fef3c7" />
+                <!-- 3D Side Ear Pods -->
+                <rect x="14" y="64" width="16" height="36" rx="8" fill="url(#earGrad)" />
+                <rect x="130" y="64" width="16" height="36" rx="8" fill="url(#earGrad)" />
+                <!-- 3D Rounded Body -->
+                <rect x="26" y="30" width="108" height="102" rx="32" fill="url(#bodyGrad)" stroke="#cbd5e1" stroke-width="2" />
+                <!-- Gloss Highlight -->
+                <ellipse cx="60" cy="45" rx="22" ry="7" fill="rgba(255,255,255,0.75)" />
+                <!-- Visor Screen -->
+                <rect x="40" y="54" width="80" height="44" rx="16" fill="url(#visorGrad)" />
+                <!-- Eyes -->
+                <g class="bot-eye-svg">
+                  <circle cx="62" cy="75" r="10" fill="#5eead4" />
+                  <circle class="bot-pupil" cx="62" cy="75" r="4.5" fill="#0f172a" />
+                  <circle cx="60" cy="72" r="1.8" fill="#ffffff" />
+                </g>
+                <g class="bot-eye-svg">
+                  <circle cx="98" cy="75" r="10" fill="#5eead4" />
+                  <circle class="bot-pupil" cx="98" cy="75" r="4.5" fill="#0f172a" />
+                  <circle cx="96" cy="72" r="1.8" fill="#ffffff" />
+                </g>
+                <!-- Smile -->
+                <path d="M 66 110 Q 80 122 94 110" fill="none" stroke="#0f766e" stroke-width="4.5" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div class="bf-body">
+              <div class="bf-antenna bf-ant-l"></div>
+              <div class="bf-antenna bf-ant-r"></div>
+            </div>
+            <div class="bf-wing bf-wing-right">
+              <div class="bf-forewing"></div>
+              <div class="bf-hindwing"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-section" style="margin-top:auto;">
+        <div
+          style="font-size:0.82rem; color:var(--text-muted); padding:0.45rem 0.65rem; background:var(--surface-muted); border:1px solid var(--border); border-radius:9px;">
+          Developer: <strong>Kashif Siddiqui</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <header class="top-header">
+        <div>
+          <h1>Smart Excel Temperature &amp; Humidity Generator</h1>
+          <p>Strict Range Mode — Bounded mean-reverting generation, Chamber Door Studies, and workbook structure
+            preservation.</p>
+        </div>
+        <div class="pill-group">
+          <span class="pill pill-teal">Strict Range Guard</span>
+          <span class="pill pill-teal">SQLite Auto-Save</span>
+          <span class="pill mono">dd/mm/yyyy · hh:mm · vv.v</span>
+          <span class="pill">Developer: <strong>Kashif Siddiqui</strong></span>
+        </div>
+      </header>
+
+      <!-- Tabs -->
+      <div class="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="single" type="button">Single Workbook Studio</button>
+        <button class="tab-btn" data-tab="door" type="button">Door Open/Close Study</button>
+        <button class="tab-btn" data-tab="batch" type="button">Batch Processor</button>
+      </div>
+
+      <!-- TAB 1: SINGLE WORKBOOK STUDIO -->
+      <section id="tab-single" class="tab-panel active">
+        <!-- Step 1 -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">STEP 1</span> Workbook Upload &amp; Inspection</h2>
+          </div>
+
+          <div class="dropzone" id="workbookDropzone">
+            <div>
+              <strong>Upload Excel Workbook (.xlsx or .xlsm)</strong>
+              <div style="font-size:0.82rem; color:var(--text-subtle);">
+                Drag &amp; drop a file here or browse from your computer
+              </div>
+            </div>
+            <div style="display:flex; gap:0.55rem; flex-wrap:wrap;">
+              <input type="file" id="workbookFileInput" accept=".xlsx,.xlsm" style="display:none;" />
+              <button class="btn btn-secondary" id="browseWorkbookBtn" type="button">Choose File</button>
+              <button class="btn btn-primary" id="loadSampleBtn" type="button">Load Sample Workbook</button>
+            </div>
+          </div>
+
+          <div id="workbookMetaArea" style="display:none; margin-top:1rem;">
+            <div class="grid-2" style="margin-bottom:0.85rem;">
+              <div class="field">
+                <label>Target Worksheet</label>
+                <select id="sheetSelect"></select>
+              </div>
+              <div class="field">
+                <label>Header Row (1-based)</label>
+                <input type="number" id="headerRowInput" min="1" value="1" />
+              </div>
+            </div>
+
+            <div class="metric-grid">
+              <div class="metric-tile">
+                <div class="metric-label">Workbook</div>
+                <div class="metric-value" id="metaFilename">—</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">Detected Columns</div>
+                <div class="metric-value" id="metaColCount">0</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">Existing Data Rows</div>
+                <div class="metric-value" id="metaRowCount">0</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">Sheets</div>
+                <div class="metric-value" id="metaSheetCount">0</div>
+              </div>
+            </div>
+
+            <div style="margin-top:0.9rem;">
+              <button class="btn btn-secondary" id="toggleOrigPreviewBtn" type="button" style="font-size:0.8rem;">
+                Show / Hide Original Preview
+              </button>
+              <div id="origPreviewWrap" class="table-wrap" style="display:none; margin-top:0.65rem;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="card" id="step2Card" style="display:none;">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">STEP 2</span> Column Mapping</h2>
+          </div>
+
+          <div style="display:flex; gap:1.25rem; margin-bottom:1rem; flex-wrap:wrap;">
+            <label class="checkbox-row">
+              <input type="radio" name="temporalLayout" value="separate" checked /> Separate Date &amp; Time columns
+            </label>
+            <label class="checkbox-row">
+              <input type="radio" name="temporalLayout" value="single" /> Single Timestamp column
+            </label>
+          </div>
+
+          <div id="separateDateTimeRow" class="grid-2" style="margin-bottom:1rem;">
+            <div class="field">
+              <label>Date Column (dd/mm/yyyy)</label>
+              <select id="dateColumnSelect"></select>
+            </div>
+            <div class="field">
+              <label>Time Column (hh:mm)</label>
+              <select id="timeColumnSelect"></select>
+            </div>
+          </div>
+
+          <div id="singleTimestampRow" class="field" style="display:none; margin-bottom:1rem; max-width:360px;">
+            <label>Timestamp Column</label>
+            <select id="timestampColumnSelect"></select>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Temperature Columns (click to toggle)</label>
+              <div id="tempColumnChips" style="display:flex; flex-wrap:wrap; gap:0.4rem;"></div>
+            </div>
+            <div class="field">
+              <label>Humidity Columns (click to toggle)</label>
+              <div id="humColumnChips" style="display:flex; flex-wrap:wrap; gap:0.4rem;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="card" id="step3Card" style="display:none;">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">STEP 3</span> Sensor Configuration &amp; Default Presets
+            </h2>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:1.15rem;">
+            <!-- Default Temp Preset -->
+            <div class="preset-card-temp">
+              <h4 style="margin:0 0 0.75rem 0;">Default Temperature Settings</h4>
+              <div class="grid-3" style="margin-bottom:0.65rem;">
+                <div class="field"><label>Target (°C)</label><input type="number" id="defTempTarget" step="0.5"
+                    value="25.0" /></div>
+                <div class="field"><label>Variation (±)</label><input type="number" id="defTempVar" step="0.5"
+                    min="0.01" value="2.0" /></div>
+                <div class="field"><label>Decimals</label><input type="number" id="defTempDec" min="0" max="6"
+                    value="1" /></div>
+              </div>
+              <div class="grid-3" style="margin-bottom:0.8rem;">
+                <div class="field">
+                  <label>Smoothness</label>
+                  <select id="defTempSmooth">
+                    <option value="smooth">Smooth</option>
+                    <option value="natural" selected>Natural</option>
+                    <option value="dynamic">Dynamic</option>
+                  </select>
+                </div>
+                <div class="field"><label>Max Step Δ</label><input type="number" id="defTempMc" step="0.1" min="0.01"
+                    value="0.4" /></div>
+                <div class="field">
+                  <label>Season</label>
+                  <select id="defTempSeason">
+                    <option value="none">None</option>
+                    <option value="spring">Spring</option>
+                    <option value="summer">Summer</option>
+                    <option value="monsoon">Monsoon</option>
+                    <option value="winter">Winter</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-full" id="applyAllTempBtn" type="button">
+                Save &amp; Apply to All Temperature Sensors
+              </button>
+            </div>
+
+            <!-- Default Humidity Preset -->
+            <div class="preset-card-hum">
+              <h4 style="margin:0 0 0.75rem 0;">Default Humidity Settings</h4>
+              <div class="grid-3" style="margin-bottom:0.65rem;">
+                <div class="field"><label>Target (%)</label><input type="number" id="defHumTarget" step="0.5"
+                    value="65.0" /></div>
+                <div class="field"><label>Variation (±)</label><input type="number" id="defHumVar" step="0.5" min="0.01"
+                    value="5.0" /></div>
+                <div class="field"><label>Decimals</label><input type="number" id="defHumDec" min="0" max="6"
+                    value="1" /></div>
+              </div>
+              <div class="grid-3" style="margin-bottom:0.8rem;">
+                <div class="field">
+                  <label>Smoothness</label>
+                  <select id="defHumSmooth">
+                    <option value="smooth">Smooth</option>
+                    <option value="natural" selected>Natural</option>
+                    <option value="dynamic">Dynamic</option>
+                  </select>
+                </div>
+                <div class="field"><label>Max Step Δ</label><input type="number" id="defHumMc" step="0.1" min="0.01"
+                    value="1.2" /></div>
+                <div class="field">
+                  <label>Correlation</label>
+                  <select id="defHumCorr">
+                    <option value="independent">Independent</option>
+                    <option value="mild">Mild</option>
+                    <option value="strong">Strong</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-full" id="applyAllHumBtn" type="button">
+                Save &amp; Apply to All Humidity Sensors
+              </button>
+            </div>
+          </div>
+
+          <div id="sensorCardsContainer"></div>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="card" id="step4Card" style="display:none;">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">STEP 4</span> Generation &amp; Avg Spread Controls</h2>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:0.9rem;">
+            <div class="field">
+              <label>Excel Operation</label>
+              <select id="genOpMode">
+                <option value="fill_empty">Fill empty cells</option>
+                <option value="replace">Replace existing values</option>
+                <option value="append">Append new records</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Number of Rows</label>
+              <input type="number" id="genRowCount" min="1" max="100000" value="100" />
+            </div>
+            <div class="field">
+              <label>Random Seed (blank = random)</label>
+              <input type="number" id="genSeed" min="0" value="42" />
+            </div>
+            <div class="field">
+              <label>Timestamp Handling</label>
+              <select id="genTsMode">
+                <option value="existing">Preserve existing timestamps</option>
+                <option value="fill_missing">Fill missing timestamps</option>
+                <option value="generate">Auto-generate timestamps</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:0.9rem;">
+            <div class="field"><label>Start Date</label><input type="date" id="genStartDate" value="2026-01-01" /></div>
+            <div class="field"><label>Start Time</label><input type="time" id="genStartTime" value="09:00" /></div>
+            <div class="field"><label>Interval</label><input type="number" id="genIntervalVal" min="1" value="5" />
+            </div>
+            <div class="field">
+              <label>Unit</label>
+              <select id="genIntervalUnit">
+                <option value="seconds">Seconds</option>
+                <option value="minutes" selected>Minutes</option>
+                <option value="hours">Hours</option>
+                <option value="days">Days</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:0.55rem; margin-bottom:1rem;">
+            <label class="checkbox-row">
+              <input type="checkbox" id="genDistinctStats" checked />
+              Ensure distinct Average, Minimum, and Maximum across multiple sensors of the same type
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="genUseAvgDiff" checked />
+              Set target difference between Min &amp; Max sensor averages across all Temperature &amp; Humidity columns
+            </label>
+          </div>
+
+          <div id="avgDiffInputs" class="grid-2" style="margin-bottom:1rem;">
+            <div class="field">
+              <label>Target Temp Avg Difference (Max Avg − Min Avg, °C)</label>
+              <input type="number" id="genTempAvgDiff" min="0" step="0.1" value="1.0" />
+            </div>
+            <div class="field">
+              <label>Target Humidity Avg Difference (Max Avg − Min Avg, %)</label>
+              <input type="number" id="genHumAvgDiff" min="0" step="0.5" value="3.0" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:1rem; align-items:end;">
+            <div class="field">
+              <label>Save Current Settings as Named SQLite Profile</label>
+              <input type="text" id="newProfileName" value="default_strict_profile" />
+            </div>
+            <button class="btn btn-secondary" id="saveProfileBtn" type="button">Save Profile to SQLite</button>
+          </div>
+
+          <button class="btn btn-primary btn-full" id="runGenerateBtn" type="button" style="padding:0.75rem;">
+            Generate &amp; Validate Synthetic Readings
+          </button>
+        </div>
+
+        <!-- Step 5 -->
+        <div class="card" id="step5Card" style="display:none;">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">STEP 5</span> Summary, Validation &amp; Export</h2>
+            <div style="display:flex; gap:0.5rem;">
+              <a id="downloadWorkbookBtn" class="btn btn-primary" href="#" download>Download Workbook (.xlsx)</a>
+              <a id="downloadReportBtn" class="btn btn-secondary" href="#" download>Download Report (.json)</a>
+            </div>
+          </div>
+
+          <div id="validationBanner" class="banner banner-success" style="margin-bottom:1rem;"></div>
+
+          <h4 style="margin:0 0 0.5rem 0;">Overall Temperature &amp; Humidity Summary (All Columns Combined)</h4>
+          <div id="overallSummaryWrap" class="table-wrap" style="margin-bottom:1rem;"></div>
+
+          <h4 style="margin:0 0 0.5rem 0;">Per-Sensor Validation Report</h4>
+          <div id="validationTableWrap" class="table-wrap" style="margin-bottom:1.15rem;"></div>
+
+          <h4 style="margin:0 0 0.65rem 0;">Interactive Charts</h4>
+          <div id="chartsContainer"></div>
+
+          <h4 style="margin:1rem 0 0.5rem 0;">Exported Workbook Preview</h4>
+          <div id="exportedPreviewWrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: DOOR OPEN/CLOSE STUDY -->
+      <section id="tab-door" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">DOOR STUDY</span> Chamber Door Open / Close Simulation</h2>
+          </div>
+
+          <div class="grid-2" style="align-items:end; margin-bottom:1rem;">
+            <div class="field">
+              <label>Quick Chamber Preset</label>
+              <select id="doorPresetSelect">
+                <option value="freezer">Deep Freezer (-20°C)</option>
+                <option value="hot">Hot Chamber (+40°C / 75% RH)</option>
+                <option value="cold">Cold Room (+5°C / 70% RH)</option>
+              </select>
+            </div>
+            <button class="btn btn-secondary" id="applyDoorPresetBtn" type="button">Apply Chamber Preset</button>
+          </div>
+
+          <div class="grid-5" style="margin-bottom:0.9rem;">
+            <div class="field"><label>Start Date</label><input type="date" id="doorStartDate" value="2026-01-01" />
+            </div>
+            <div class="field"><label>Start Time</label><input type="time" id="doorStartTime" value="09:00" /></div>
+            <div class="field"><label>Readings</label><input type="number" id="doorRowCount" min="5" max="20000"
+                value="90" /></div>
+            <div class="field"><label>Interval</label><input type="number" id="doorIntervalVal" min="1" value="1" />
+            </div>
+            <div class="field">
+              <label>Unit</label>
+              <select id="doorIntervalUnit">
+                <option value="seconds">Seconds</option>
+                <option value="minutes" selected>Minutes</option>
+                <option value="hours">Hours</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-5" style="margin-bottom:1rem;">
+            <div class="field"><label>Temp Sensors</label><input type="number" id="doorNumTemp" min="1" max="10"
+                value="2" /></div>
+            <div class="field"><label>Humidity Sensors</label><input type="number" id="doorNumHum" min="0" max="10"
+                value="2" /></div>
+            <div class="field"><label>Decimals (vv.v=1)</label><input type="number" id="doorDecimals" min="0" max="4"
+                value="1" /></div>
+            <div class="field"><label>Random Seed</label><input type="number" id="doorSeed" min="0" value="42" /></div>
+            <div class="field" style="justify-content:end;">
+              <label class="checkbox-row"><input type="checkbox" id="doorIncludeStatus" checked /> Include
+                Door_Status</label>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:1rem;">
+            <div class="preset-card-temp">
+              <h4 style="margin:0 0 0.7rem 0;">Temperature Chamber Physics</h4>
+              <div class="grid-3" style="margin-bottom:0.65rem;">
+                <div class="field"><label>SV (°C)</label><input type="number" id="doorTempSv" step="1" value="-20.0" />
+                </div>
+                <div class="field"><label>Variation (±)</label><input type="number" id="doorTempVar" step="0.5"
+                    min="0.1" value="1.0" /></div>
+                <div class="field"><label>Room Temp (°C)</label><input type="number" id="doorRoomTemp" step="1"
+                    value="25.0" /></div>
+              </div>
+              <div class="grid-3">
+                <div class="field"><label>Open Speed (0.05-0.8)</label><input type="number" id="doorTempRate"
+                    step="0.02" min="0.05" max="0.8" value="0.22" /></div>
+                <div class="field"><label>Min Recovery (min)</label><input type="number" id="doorTempRecMin" step="0.5"
+                    min="0.5" value="2.0" /></div>
+                <div class="field"><label>Max Recovery (min)</label><input type="number" id="doorTempRecMax" step="0.5"
+                    min="0.5" value="4.0" /></div>
+              </div>
+            </div>
+
+            <div class="preset-card-hum">
+              <h4 style="margin:0 0 0.7rem 0;">Humidity Chamber Behavior</h4>
+              <div class="grid-3" style="margin-bottom:0.65rem;">
+                <div class="field"><label>SV (%)</label><input type="number" id="doorHumSv" step="1" value="70.0" />
+                </div>
+                <div class="field"><label>Variation (±)</label><input type="number" id="doorHumVar" step="0.5" min="0.1"
+                    value="3.0" /></div>
+                <div class="field"><label>Room RH (%)</label><input type="number" id="doorRoomHum" step="1" min="5"
+                    max="95" value="50.0" /></div>
+              </div>
+              <div class="field" style="margin-bottom:0.65rem;">
+                <label>Door-Open Pattern</label>
+                <select id="doorHumBeh">
+                  <option value="drop_then_spike" selected>Drop while open, Overshoot High after door closes, then
+                    Recover</option>
+                  <option value="spike_high">Spike High (e.g. 70% → 85% → 70%) then Recover</option>
+                  <option value="toward_room">Move toward Room Humidity then Recover</option>
+                </select>
+              </div>
+              <div class="grid-4">
+                <div class="field"><label>Min Overshoot (%)</label><input type="number" id="doorHumPeakMin" step="1"
+                    min="10" max="99" value="82.0" /></div>
+                <div class="field"><label>Max Overshoot (%)</label><input type="number" id="doorHumPeakMax" step="1"
+                    min="10" max="99" value="86.0" /></div>
+                <div class="field"><label>Min Recov (min)</label><input type="number" id="doorHumRecMin" step="0.5"
+                    min="0.5" value="2.0" /></div>
+                <div class="field"><label>Max Recov (min)</label><input type="number" id="doorHumRecMax" step="0.5"
+                    min="0.5" value="4.0" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:1rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+              <h4 style="margin:0;">Door Open / Close Events (Multiple Intervals)</h4>
+              <button class="btn btn-secondary" id="addDoorEventBtn" type="button">+ Add Event</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Open Date (dd/mm/yyyy)</th>
+                    <th>Open Time (HH:MM)</th>
+                    <th>Close Date (dd/mm/yyyy)</th>
+                    <th>Close Time (HH:MM)</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="doorEventsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-full" id="runDoorStudyBtn" type="button" style="padding:0.75rem;">
+            Generate Door Open/Close Study
+          </button>
+        </div>
+
+        <div class="card" id="doorResultCard" style="display:none;">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">RESULTS</span> Door Study Charts &amp; Export</h2>
+            <a id="downloadDoorBtn" class="btn btn-primary" href="#" download>Download Study (.xlsx)</a>
+          </div>
+          <div id="doorTempChart" class="chart-box"></div>
+          <div id="doorHumChart" class="chart-box"></div>
+          <h4 style="margin:0.8rem 0 0.5rem 0;">Generated Door Study Preview</h4>
+          <div id="doorPreviewWrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: BATCH PROCESSOR -->
+      <section id="tab-batch" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">BATCH</span> Process Multiple Workbooks</h2>
+          </div>
+          <p style="font-size:0.88rem; color:var(--text-muted); margin-top:0;">
+            Uses your active sensor configurations from Single Workbook Studio across multiple Excel files and exports a
+            ZIP archive.
+          </p>
+          <div class="grid-3" style="margin-bottom:0.9rem;">
+            <div class="field">
+              <label>Operation Mode</label>
+              <select id="batchOpMode">
+                <option value="fill_empty">Fill empty cells</option>
+                <option value="replace">Replace existing values</option>
+                <option value="append">Append new records</option>
+              </select>
+            </div>
+            <div class="field"><label>Row Count (replace/append)</label><input type="number" id="batchRowCount" min="1"
+                value="200" /></div>
+            <div class="field"><label>Base Seed</label><input type="number" id="batchSeed" min="0" value="42" /></div>
+          </div>
+          <div class="field" style="margin-bottom:1rem;">
+            <label>Upload Multiple Workbooks (.xlsx / .xlsm)</label>
+            <input type="file" id="batchFilesInput" accept=".xlsx,.xlsm" multiple />
+          </div>
+          <button class="btn btn-primary" id="runBatchBtn" type="button">Run Batch Generation</button>
+
+          <div id="batchResultsArea" style="display:none; margin-top:1rem;">
+            <div id="batchTableWrap" class="table-wrap" style="margin-bottom:0.85rem;"></div>
+            <a id="downloadBatchBtn" class="btn btn-primary" href="#" download>Download Batch Results (.zip)</a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Funny 3D Loading Overlay & Toasts -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner-card funny-loader-card">
+      <div class="loader-3d-stage">
+        <div class="loader-orb orb-temp">°C</div>
+        <div class="loader-orb orb-hum">%</div>
+        <div class="bot-3d bot-3d-loading">
+          <svg class="bot-svg" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+            <rect x="77" y="14" width="6" height="20" rx="3" fill="#0f766e" />
+            <circle cx="80" cy="12" r="8" fill="#f59e0b" />
+            <rect x="14" y="64" width="16" height="36" rx="8" fill="#0f766e" />
+            <rect x="130" y="64" width="16" height="36" rx="8" fill="#0f766e" />
+            <rect x="26" y="30" width="108" height="102" rx="32" fill="url(#bodyGrad)" stroke="#cbd5e1" stroke-width="2" />
+            <ellipse cx="60" cy="45" rx="22" ry="7" fill="rgba(255,255,255,0.75)" />
+            <rect x="40" y="54" width="80" height="44" rx="16" fill="#0f172a" />
+            <circle cx="62" cy="75" r="10" fill="#5eead4" />
+            <circle cx="62" cy="75" r="4.5" fill="#0f172a" />
+            <circle cx="98" cy="75" r="10" fill="#5eead4" />
+            <circle cx="98" cy="75" r="4.5" fill="#0f172a" />
+            <circle cx="80" cy="113" r="7" fill="#ef4444" />
+          </svg>
+        </div>
+      </div>
+      <div class="loader-text-wrap">
+        <strong id="loadingText">Generating data...</strong>
+        <span id="loadingJoke" class="loader-joke">Calibrating tiny digital thermometers...</span>
+      </div>
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/static/app.js?v=5"></script>
+</body>
+
+</html>
